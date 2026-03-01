@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dustboy 3D — Cyber Dashboard</title>
+    <!-- MQTT.js -->
+    <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+    <!-- Three.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&family=JetBrains+Mono&display=swap"
+        rel="stylesheet">
+    <style>
+        :root {
+            --accent: #00f2fe;
+            --accent-pink: #ff007f;
+            --bg: #050508;
+            --glass: rgba(10, 15, 30, 0.7);
+            --border: rgba(0, 242, 254, 0.3);
+        }
+
+        body,
+        html {
+            margin: 0;
+            padding: 0;
+            height: 100%;
+            overflow: hidden;
+            background-color: var(--bg);
+            font-family: 'Inter', sans-serif;
+            color: #fff;
+        }
+
+        #canvas-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        /* Glassmorphic UI Panels */
+        .overlay {
+            position: absolute;
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        .panel {
+            background: var(--glass);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 20px;
+            pointer-events: auto;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.8), 0 0 15px rgba(0, 242, 254, 0.1);
+        }
+
+        #header-panel {
+            top: 20px;
+            left: 20px;
+            width: 320px;
+        }
+
+        #detail-panel {
+            top: 20px;
+            right: 20px;
+            width: 300px;
+            display: none;
+            animation: fadeIn 0.3s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateX(20px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 1.5rem;
+            font-weight: 900;
+            letter-spacing: -1px;
+            background: linear-gradient(90deg, #fff, var(--accent));
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-transform: uppercase;
+        }
+
+        .status-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            margin-top: 8px;
+            padding: 4px 10px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #444;
+        }
+
+        .dot.online {
+            background: #00ff88;
+            box-shadow: 0 0 10px #00ff88;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% {
+                transform: scale(1);
+                opacity: 1;
+            }
+
+            50% {
+                transform: scale(1.3);
+                opacity: 0.6;
+            }
+
+            100% {
+                transform: scale(1);
+                opacity: 1;
+            }
+        }
+
+        .stat-grid {
+            margin-top: 20px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        .stat-box {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 12px;
+            border-radius: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .stat-label {
+            font-size: 0.7rem;
+            color: #aaa;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .stat-value {
+            font-size: 1.2rem;
+            font-weight: 700;
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--accent);
+        }
+
+        .nav-buttons {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            z-index: 100;
+            display: flex;
+            gap: 10px;
+        }
+
+        .btn {
+            background: var(--glass);
+            border: 1px solid var(--border);
+            color: #fff;
+            padding: 10px 20px;
+            border-radius: 30px;
+            font-weight: 700;
+            text-decoration: none;
+            font-size: 0.85rem;
+            transition: all 0.2s;
+            backdrop-filter: blur(5px);
+        }
+
+        .btn:hover {
+            background: var(--accent);
+            color: #000;
+            box-shadow: 0 0 20px var(--accent);
+            transform: translateY(-2px);
+        }
+
+        #loading {
+            position: fixed;
+            inset: 0;
+            background: var(--bg);
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            transition: opacity 0.5s;
+        }
+
+        .loader {
+            width: 50px;
+            height: 50px;
+            border: 3px solid rgba(0, 242, 254, 0.1);
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            animation: spin 1s infinite linear;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        footer {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            font-size: 0.75rem;
+            color: #666;
+            z-index: 10;
+        }
+
+        .oracle-brand {
+            color: var(--accent-pink);
+            font-weight: bold;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="loading">
+        <div class="loader"></div>
+        <p style="margin-top: 20px; letter-spacing: 2px;">INITIALIZING CYBERSPACE...</p>
+    </div>
+
+    <div id="canvas-container"></div>
+
+    <div class="overlay" id="header-panel">
+        <div class="panel">
+            <h1>Dustboy 3D</h1>
+            <div class="status-tag">
+                <div id="mqtt-dot" class="dot"></div>
+                <span id="mqtt-text">DISCONNECTED</span>
+            </div>
+            <p style="font-size: 0.85rem; color: #ccc; margin-top: 15px;">Real-time Air Quality Visualization. Each
+                prism represents a sensor station.</p>
+
+            <div class="stat-grid">
+                <div class="stat-box">
+                    <div class="stat-label">Active Nodes</div>
+                    <div class="stat-value" id="node-count">0</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">Network Load</div>
+                    <div class="stat-value" id="msg-rate">0/s</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="overlay" id="detail-panel">
+        <div class="panel">
+            <h2 id="detail-name" style="margin: 0; font-size: 1.1rem; color: var(--accent);">Station ID</h2>
+            <p id="detail-topic"
+                style="font-size: 0.65rem; color: #666; margin-top: 4px; font-family: 'JetBrains Mono';"></p>
+
+            <div
+                style="margin-top: 15px; padding: 15px; background: rgba(0,242,254,0.05); border-radius: 8px; border: 1px solid rgba(0,242,254,0.1);">
+                <div style="font-size: 0.75rem; color: #aaa;">PM2.5 DENSITY</div>
+                <div style="font-size: 2.5rem; font-weight: 900; margin: 4px 0;" id="detail-pm25">--</div>
+                <div style="font-size: 0.75rem; color: var(--accent-pink); font-weight: 700;" id="detail-status">
+                    SCANNING...</div>
+            </div>
+
+            <div class="stat-grid" style="margin-top: 15px;">
+                <div class="stat-box">
+                    <div class="stat-label">PM10</div>
+                    <div class="stat-value" style="font-size: 1rem;" id="detail-pm10">--</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">Temp</div>
+                    <div class="stat-value" style="font-size: 1rem;" id="detail-temp">--</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="nav-buttons">
+        <a href="index.html" class="btn">🗺️ 2D Map</a>
+        <a href="travel-3d.html" class="btn">🚂 Train 3D</a>
+    </div>
+
+    <footer>Created by <span class="oracle-brand">Oracle: Antigravity</span></footer>
+
+    <script>
+        // --- THREE.JS SETUP ---
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x050508);
+        scene.fog = new THREE.FogExp2(0x050508, 0.002);
+
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 2000);
+        camera.position.set(150, 150, 150);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        container.appendChild(renderer.domElement);
+
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.maxPolarAngle = Math.PI / 2.1; // Prevent going under floor
+
+        // --- ENVIRONMENT ---
+        // Light
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.2);
+        scene.add(ambientLight);
+
+        const mainLight = new THREE.PointLight(0x00f2fe, 1, 1000);
+        mainLight.position.set(100, 200, 100);
+        scene.add(mainLight);
+
+        // Grid Floor
+        const gridHelper = new THREE.GridHelper(2000, 100, 0x00f2fe, 0x111122);
+        gridHelper.material.opacity = 0.2;
+        gridHelper.material.transparent = true;
+        scene.add(gridHelper);
+
+        // --- DATA VISUALIZATION ---
+        const nodes = new Map(); // Map to store mesh objects for each Dustboy ID
+        const nodeGroup = new THREE.Group();
+        scene.add(nodeGroup);
+
+        // Hexagon Geometry for Nodes
+        function createHexagonGeometry(height) {
+            return new THREE.CylinderGeometry(8, 8, height, 6);
+        }
+
+        // Color mapper for PM2.5
+        function getPMColor(val) {
+            if (val <= 25) return 0x00ff88; // Green
+            if (val <= 50) return 0xffff00; // Yellow
+            if (val <= 100) return 0xff9900; // Orange
+            return 0xff0044; // Red
+        }
+
+        function updateNode(id, data) {
+            const pm25 = parseFloat(data.pm25) || 0;
+            const pm10 = parseFloat(data.pm10) || 0;
+            const temp = parseFloat(data.temp) || 0;
+            const height = Math.max(2, pm25 * 1.5);
+            const color = getPMColor(pm25);
+
+            if (!nodes.has(id)) {
+                // Create New Node
+                const geo = createHexagonGeometry(1);
+                const mat = new THREE.MeshPhongMaterial({
+                    color: color,
+                    emissive: color,
+                    emissiveIntensity: 0.5,
+                    transparent: true,
+                    opacity: 0.8,
+                    shininess: 100
+                });
+                const mesh = new THREE.Mesh(geo, mat);
+
+                // Spiral layout for better aesthetics
+                const index = nodes.size;
+                const angle = index * 0.5;
+                const radius = index * 10 + 30;
+                mesh.position.set(
+                    Math.cos(angle) * radius,
+                    height / 2,
+                    Math.sin(angle) * radius
+                );
+
+                // Add Ring Base
+                const ringGeo = new THREE.RingGeometry(9, 10, 32);
+                const ringMat = new THREE.MeshBasicMaterial({ color: color, side: THREE.DoubleSide, transparent: true, opacity: 0.3 });
+                const ring = new THREE.Mesh(ringGeo, ringMat);
+                ring.rotation.x = Math.PI / 2;
+                ring.position.y = 0.1;
+                mesh.add(ring);
+
+                mesh.userData = { id, pm25, pm10, temp, name: data.nickname || id };
+                nodeGroup.add(mesh);
+                nodes.set(id, mesh);
+
+                document.getElementById('node-count').innerText = nodes.size;
+            }
+
+            // Update Existing Node
+            const mesh = nodes.get(id);
+            mesh.userData = { ...mesh.userData, pm25, pm10, temp, name: data.nickname || id };
+
+            // Animate height and color change
+            mesh.scale.y = height;
+            mesh.position.y = height / 2;
+            const targetColor = new THREE.Color(color);
+            mesh.material.color.lerp(targetColor, 0.1);
+            mesh.material.emissive.lerp(targetColor, 0.1);
+
+            // Update children colors (ring)
+            mesh.children[0].material.color.lerp(targetColor, 0.1);
+        }
+
+        // --- INTERACTION ---
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2();
+        let hoveredNode = null;
+
+        function onMouseMove(event) {
+            mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+        }
+
+        window.addEventListener('mousemove', onMouseMove);
+
+        function checkHighlight() {
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObjects(nodeGroup.children);
+
+            if (intersects.length > 0) {
+                const node = intersects[0].object;
+                if (hoveredNode !== node) {
+                    if (hoveredNode) hoveredNode.material.emissiveIntensity = 0.5;
+                    hoveredNode = node;
+                    hoveredNode.material.emissiveIntensity = 2;
+                    showDetail(hoveredNode.userData);
+                }
+            } else {
+                if (hoveredNode) {
+                    hoveredNode.material.emissiveIntensity = 0.5;
+                    hoveredNode = null;
+                    document.getElementById('detail-panel').style.display = 'none';
+                }
+            }
+        }
+
+        function showDetail(data) {
+            const panel = document.getElementById('detail-panel');
+            panel.style.display = 'block';
+            document.getElementById('detail-name').innerText = data.name;
+            document.getElementById('detail-topic').innerText = `ID: ${data.id}`;
+            document.getElementById('detail-pm25').innerText = data.pm25;
+            document.getElementById('detail-pm10').innerText = data.pm10;
+            document.getElementById('detail-temp').innerText = `${data.temp}°C`;
+
+            const status = document.getElementById('detail-status');
+            if (data.pm25 <= 25) { status.innerText = 'GOOD AIR'; status.style.color = '#00ff88'; }
+            else if (data.pm25 <= 50) { status.innerText = 'MODERATE'; status.style.color = '#ffff00'; }
+            else { status.innerText = 'UNHEALTHY'; status.style.color = '#ff0044'; }
+        }
+
+        // --- MQTT INTEGRATION ---
+        let msgCount = 0;
+        setInterval(() => {
+            document.getElementById('msg-rate').innerText = `${msgCount}/s`;
+            msgCount = 0;
+        }, 1000);
+
+        const broker = 'wss://dustboy-wss-bridge.laris.workers.dev/mqtt';
+        const topic = 'DUSTBOY/+/+/+/status';
+        const mqttDot = document.getElementById('mqtt-dot');
+        const mqttText = document.getElementById('mqtt-text');
+
+        const client = mqtt.connect(broker);
+
+        client.on('connect', () => {
+            mqttDot.classList.add('online');
+            mqttText.innerText = 'ONLINE';
+            client.subscribe(topic);
+
+            // Hide loader
+            setTimeout(() => {
+                const loader = document.getElementById('loading');
+                if (loader) {
+                    loader.style.opacity = '0';
+                    setTimeout(() => loader.remove(), 500);
+                }
+            }, 1000);
+        });
+
+        client.on('message', (topic, message) => {
+            msgCount++;
+            try {
+                const data = JSON.parse(message.toString());
+                const parts = topic.split('/');
+                const id = parts[parts.length - 2] || data.db_id || 'unknown';
+                updateNode(id, data);
+            } catch (e) {
+                // Ignore malformed messages
+            }
+        });
+
+        // --- ANIMATION LOOP ---
+        function animate() {
+            requestAnimationFrame(animate);
+            checkHighlight();
+            controls.update();
+            nodeGroup.rotation.y += 0.001;
+            renderer.render(scene, camera);
+        }
+
+        animate();
+
+        // Handle Resize
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
+</body>
+
+</html>

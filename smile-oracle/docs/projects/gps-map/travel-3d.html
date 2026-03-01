@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Train: Chiang Mai to Phitsanulok</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background: #87CEEB;
+            /* Bright Sky Blue */
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        /* Smooth Roblox Top Bar */
+        #roblox-topbar {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 44px;
+            background: rgba(0, 0, 0, 0.4);
+            backdrop-filter: blur(8px);
+            display: flex;
+            align-items: center;
+            padding: 0 15px;
+            z-index: 2000;
+            color: white;
+            font-weight: bold;
+            font-size: 16px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+        }
+
+        .rbx-icon {
+            width: 28px;
+            height: 28px;
+            background: white;
+            mask: url('https://upload.wikimedia.org/wikipedia/commons/3/3a/Roblox_player_icon_black.svg') no-repeat center;
+            -webkit-mask: url('https://upload.wikimedia.org/wikipedia/commons/3/3a/Roblox_player_icon_black.svg') no-repeat center;
+            margin-right: 15px;
+            transition: transform 0.2s ease;
+        }
+
+        .rbx-icon:hover {
+            transform: scale(1.1) rotate(5deg);
+        }
+
+        /* Smooth Leaderboard */
+        #leaderboard {
+            position: absolute;
+            top: 60px;
+            right: 15px;
+            width: 220px;
+            background: rgba(0, 0, 0, 0.4);
+            backdrop-filter: blur(8px);
+            border-radius: 8px;
+            padding: 12px;
+            color: white;
+            font-size: 14px;
+            z-index: 1000;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+            transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .player-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 6px;
+            padding: 6px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 4px;
+            transition: background 0.2s;
+        }
+
+        .player-row:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        .player-name {
+            font-weight: bold;
+        }
+
+        .player-points {
+            color: #fdfd00;
+            font-weight: bold;
+        }
+
+        /* Smooth Chat Window */
+        #chat-window {
+            position: absolute;
+            bottom: 60px;
+            left: 15px;
+            width: 300px;
+            height: 180px;
+            background: rgba(0, 0, 0, 0.3);
+            backdrop-filter: blur(8px);
+            border-radius: 8px;
+            padding: 12px;
+            color: white;
+            font-size: 14px;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            z-index: 1000;
+            pointer-events: none;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        .chat-msg {
+            margin-top: 6px;
+            text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.8);
+            animation: slideIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .chat-system {
+            color: #ffff00;
+            font-style: italic;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateX(-10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        footer {
+            position: absolute;
+            bottom: 15px;
+            right: 15px;
+            color: rgba(255, 255, 255, 0.8);
+            font-size: 12px;
+            z-index: 1000;
+            text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.5);
+            font-weight: bold;
+        }
+
+        .nav-buttons {
+            position: absolute;
+            top: 60px;
+            left: 15px;
+            z-index: 3000;
+            display: flex;
+            gap: 10px;
+        }
+
+        /* Bouncy Roblox Button */
+        .btn-modern {
+            background: #00A2FF;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 6px;
+            font-weight: bold;
+            font-family: inherit;
+            cursor: pointer;
+            text-decoration: none;
+            box-shadow: 0 4px 0 #007ACC;
+            transition: all 0.15s ease;
+            text-transform: uppercase;
+        }
+
+        .btn-modern:hover {
+            background: #33B5FF;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 0 #007ACC;
+        }
+
+        .btn-modern:active {
+            transform: translateY(4px);
+            box-shadow: 0 0 0 #007ACC;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="roblox-topbar">
+        <div class="rbx-icon"></div>
+        <span>GPS Journey Simulator [SMOOTH EDITION]</span>
+    </div>
+
+    <div id="leaderboard">
+        <div
+            style="text-align:center; font-weight: bold; margin-bottom: 10px; border-bottom: 2px solid rgba(255,255,255,0.2); padding-bottom: 6px;">
+            PLAYERS</div>
+        <div class="player-row">
+            <span class="player-name">👤 JONAT_OS1</span>
+            <span class="player-points">9,999</span>
+        </div>
+        <div class="player-row" style="opacity: 0.8;">
+            <span class="player-name">👤 Guest_404</span>
+            <span class="player-points">120</span>
+        </div>
+    </div>
+
+    <div id="chat-window">
+        <div class="chat-msg chat-system">[System]: Physics Engine set to 'Smooth Dynamics'</div>
+        <div class="chat-msg"><span style="color: #ffaa00;">[Admin]:</span> Welcome to the enhanced world!</div>
+        <div class="chat-msg"><span style="color: #00aaff;">JONAT_OS1:</span> Bouncy environment activated. 🚂💨</div>
+    </div>
+
+    <div class="nav-buttons">
+        <button id="btn-camera" class="btn-modern">🎥 View: Drone</button>
+        <a href="index.html" class="btn-modern">Leave Game</a>
+    </div>
+
+    <footer>&copy; 2026 THE OMNISCIENT (OS-1) | Powered by Smooth Graphics Engine</footer>
+
+    <script>
+        // Init Scene
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x87CEEB); // Bright Sky Blue
+        scene.fog = new THREE.FogExp2(0x87CEEB, 0.0005);
+
+        // Camera
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 10000);
+        camera.position.set(0, 80, 150);
+
+        // Renderer
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        document.body.appendChild(renderer.domElement);
+
+        // Controls
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+
+        // Lights (Warm, sunny Roblox daylight)
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
+        scene.add(ambientLight);
+
+        const sunLight = new THREE.DirectionalLight(0xffffff, 0.8);
+        sunLight.position.set(200, 500, 200);
+        sunLight.castShadow = true;
+        sunLight.shadow.mapSize.width = 2048;
+        sunLight.shadow.mapSize.height = 2048;
+        sunLight.shadow.camera.near = 0.5;
+        sunLight.shadow.camera.far = 1500;
+        const d = 500;
+        sunLight.shadow.camera.left = -d;
+        sunLight.shadow.camera.right = d;
+        sunLight.shadow.camera.top = d;
+        sunLight.shadow.camera.bottom = -d;
+        scene.add(sunLight);
+
+        // Ground (Vivid Green)
+        const groundGeo = new THREE.PlaneGeometry(10000, 10000);
+        const groundMat = new THREE.MeshPhongMaterial({ color: 0x58AC5D, side: THREE.DoubleSide });
+        const ground = new THREE.Mesh(groundGeo, groundMat);
+        ground.rotation.x = -Math.PI / 2;
+        ground.receiveShadow = true;
+        scene.add(ground);
+
+        // Animated Objects Array
+        const animatedObjects = [];
+
+        // Smooth "Wobbly" Tree Generator
+        function createSmoothTree() {
+            const group = new THREE.Group();
+
+            // Trunk (Smooth Cylinder)
+            const trunkGeo = new THREE.CylinderGeometry(1.5, 2, 8, 8);
+            const trunkMat = new THREE.MeshPhongMaterial({ color: 0x6E3C0C });
+            const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+            trunk.position.y = 4;
+            trunk.castShadow = true;
+            group.add(trunk);
+
+            // Leaves (Smooth Spheres clumped together)
+            const leavesGroup = new THREE.Group();
+            leavesGroup.position.y = 10;
+            const leafMat = new THREE.MeshPhongMaterial({ color: 0x2A7E19, flatShading: false });
+
+            for (let i = 0; i < 3; i++) {
+                const leafGeo = new THREE.SphereGeometry(4 + Math.random() * 2, 12, 12);
+                const leaf = new THREE.Mesh(leafGeo, leafMat);
+                leaf.position.set(
+                    (Math.random() - 0.5) * 4,
+                    (Math.random() - 0.5) * 4,
+                    (Math.random() - 0.5) * 4
+                );
+                leaf.castShadow = true;
+                leavesGroup.add(leaf);
+            }
+            group.add(leavesGroup);
+
+            // Animation data (Sway in wind)
+            group.userData = {
+                type: 'tree',
+                target: leavesGroup,
+                baseX: leavesGroup.position.x,
+                baseZ: leavesGroup.position.z,
+                speed: 0.02 + Math.random() * 0.02,
+                offset: Math.random() * Math.PI * 2
+            };
+            return group;
+        }
+
+        // Bouncy Cloud Generator
+        function createCloud() {
+            const group = new THREE.Group();
+            const mat = new THREE.MeshPhongMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, flatShading: false });
+
+            const numPuffs = 4 + Math.floor(Math.random() * 3);
+            for (let i = 0; i < numPuffs; i++) {
+                const size = 15 + Math.random() * 15;
+                const cloudGeo = new THREE.SphereGeometry(size, 8, 8);
+                const puff = new THREE.Mesh(cloudGeo, mat);
+                puff.position.set(i * 12, (Math.random() - 0.5) * 10, (Math.random() - 0.5) * 10);
+                group.add(puff);
+            }
+
+            group.userData = {
+                type: 'cloud',
+                speed: 0.1 + Math.random() * 0.2, // Drift speed
+                floatSpeed: 0.01 + Math.random() * 0.01,
+                offset: Math.random() * Math.PI * 2,
+                baseY: 200 + Math.random() * 200
+            };
+            return group;
+        }
+
+        // Map projection
+        let originLat = null, originLon = null;
+        function latLonToVector3(lat, lon) {
+            if (originLat === null) { originLat = lat; originLon = lon; }
+            const x = (lon - originLon) * 2000;
+            const z = -(lat - originLat) * 2000;
+            return new THREE.Vector3(x, 1, z);
+        }
+
+        const csvUrl = './travel-phitsanulok.csv';
+
+        Papa.parse(csvUrl, {
+            download: true,
+            header: true,
+            skipEmptyLines: true,
+            complete: function (results) {
+                const data = results.data;
+                const pathPoints = [];
+
+                data.forEach(row => {
+                    const lat = parseFloat(row.lat);
+                    const lon = parseFloat(row.lon);
+                    if (!isNaN(lat) && !isNaN(lon)) {
+                        pathPoints.push(latLonToVector3(lat, lon));
+                    }
+                });
+
+                if (pathPoints.length === 0) return;
+
+                const curve = new THREE.CatmullRomCurve3(pathPoints);
+
+                // Add Railroad Tracks
+                function createRailroad() {
+                    const trackGroup = new THREE.Group();
+
+                    // 1. Create the Rails (Extrude along curve)
+                    const railShape = new THREE.Shape();
+                    railShape.moveTo(-0.5, 0);
+                    railShape.lineTo(0.5, 0);
+                    railShape.lineTo(0.5, 1.5);
+                    railShape.lineTo(-0.5, 1.5);
+                    railShape.lineTo(-0.5, 0);
+
+                    const extrudeSettings = {
+                        steps: 800, // Resolution of the curve
+                        extrudePath: curve,
+                        bevelEnabled: false
+                    };
+
+                    const railGeo = new THREE.ExtrudeGeometry(railShape, extrudeSettings);
+                    const railMat = new THREE.MeshPhongMaterial({ color: 0x888888, shininess: 50 }); // Metallic Grey
+
+                    const leftRail = new THREE.Mesh(railGeo, railMat);
+                    const rightRail = new THREE.Mesh(railGeo, railMat);
+
+                    // The curve points are generated at y=1, so we don't offset y much here.
+                    // We need to offset the rails sideways relative to the path.
+                    // Instead of complex math to offset the whole extruded tube tangentially,
+                    // a simpler approach for a fixed camera/path is to just slightly offset X/Z, 
+                    // or build the track ties correctly along the curve points.
+
+                    // A better approach for rails is a TubeGeometry because it handles the curve naturally
+                    const tubeGeo = new THREE.TubeGeometry(curve, 800, 0.5, 8, false);
+                    const leftTube = new THREE.Mesh(tubeGeo, railMat);
+                    const rightTube = new THREE.Mesh(tubeGeo, railMat);
+
+                    // To offset tubes parallel to the curve, we'd need a custom geometry or 
+                    // just render ties and a central bed. Let's do ties and a central bed for the "Roblox" blocky look.
+
+                    // Track Bed (The gravel/wood path)
+                    const bedMat = new THREE.MeshPhongMaterial({ color: 0x4A3623 }); // Dark Wood/Dirt
+
+                    // Calculate points along the curve
+                    const trackPoints = curve.getPoints(1500); // Dense points for track layout
+
+                    trackPoints.forEach((point, i) => {
+                        // Place a wooden tie every N points
+                        if (i % 5 === 0 && i < trackPoints.length - 1) {
+                            const nextPoint = trackPoints[i + 1];
+                            const tangent = new THREE.Vector3().subVectors(nextPoint, point).normalize();
+
+                            // Create a wooden sleeper (tie)
+                            const tieGeo = new THREE.BoxGeometry(16, 1, 3);
+                            const tie = new THREE.Mesh(tieGeo, bedMat);
+
+                            tie.position.copy(point);
+                            tie.position.y = 0.5; // Slightly above ground
+
+                            // Rotate tie to be perpendicular to the tangent
+                            tie.rotation.y = Math.atan2(tangent.x, tangent.z);
+
+                            tie.receiveShadow = true;
+                            tie.castShadow = true;
+                            trackGroup.add(tie);
+                        }
+                    });
+
+                    // Add the rails via TubeGeometry (approximated parallel)
+                    // We shift the curve points to create parallel paths
+                    const leftPoints = [];
+                    const rightPoints = [];
+                    trackPoints.forEach((point, i) => {
+                        if (i < trackPoints.length - 1) {
+                            const tangent = curve.getTangentAt(i / trackPoints.length).normalize();
+                            // Perpendicular vector
+                            const normal = new THREE.Vector3(-tangent.z, 0, tangent.x).normalize();
+
+                            // Rail gauge (width apart)
+                            const gauge = 5;
+
+                            leftPoints.push(new THREE.Vector3().copy(point).add(normal.clone().multiplyScalar(gauge)));
+                            rightPoints.push(new THREE.Vector3().copy(point).add(normal.clone().multiplyScalar(-gauge)));
+                        }
+                    });
+
+                    if (leftPoints.length > 1) {
+                        const leftCurve = new THREE.CatmullRomCurve3(leftPoints);
+                        const rightCurve = new THREE.CatmullRomCurve3(rightPoints);
+
+                        const actualRailMat = new THREE.MeshPhongMaterial({ color: 0x9ca3af, shininess: 80 });
+
+                        // Box-like tube for Roblox feel
+                        const leftRailTube = new THREE.Mesh(new THREE.TubeGeometry(leftCurve, 800, 1, 4, false), actualRailMat);
+                        const rightRailTube = new THREE.Mesh(new THREE.TubeGeometry(rightCurve, 800, 1, 4, false), actualRailMat);
+
+                        // Rotate tube to look like a square beam
+                        leftRailTube.rotation.z = Math.PI / 4;
+                        rightRailTube.rotation.z = Math.PI / 4;
+                        leftRailTube.position.y = 1.5;
+                        rightRailTube.position.y = 1.5;
+
+                        leftRailTube.castShadow = true;
+                        rightRailTube.castShadow = true;
+
+                        trackGroup.add(leftRailTube);
+                        trackGroup.add(rightRailTube);
+                    }
+
+                    return trackGroup;
+                }
+
+                const rails = createRailroad();
+                scene.add(rails);
+
+                // Add Wobbly Trees
+                for (let i = 0; i < 400; i++) {
+                    const tree = createSmoothTree();
+                    const pathIndex = Math.floor(Math.random() * pathPoints.length);
+                    const basePos = pathPoints[pathIndex];
+                    const angle = Math.random() * Math.PI * 2;
+                    const distance = 40 + Math.random() * 200;
+                    tree.position.set(basePos.x + Math.cos(angle) * distance, 0, basePos.z + Math.sin(angle) * distance);
+                    scene.add(tree);
+                    animatedObjects.push(tree);
+                }
+
+                // Add Drifting Clouds
+                for (let i = 0; i < 60; i++) {
+                    const cloud = createCloud();
+                    cloud.position.set(
+                        (Math.random() - 0.5) * 4000,
+                        cloud.userData.baseY,
+                        (Math.random() - 0.5) * 4000
+                    );
+                    scene.add(cloud);
+                    animatedObjects.push(cloud);
+                }
+
+                // Create Smooth Bouncy Train
+                const trainGroup = new THREE.Group();
+                const primaryMat = new THREE.MeshPhongMaterial({ color: 0xF5CD30, shininess: 80 }); // Bright Yellow
+                const redMat = new THREE.MeshPhongMaterial({ color: 0xFF0000, shininess: 80 }); // Pure Red
+                const wheelMat = new THREE.MeshPhongMaterial({ color: 0x333333 });
+
+                function createSmoothCarriage(isHead = false) {
+                    const carriage = new THREE.Group();
+
+                    // Main Body (Rounded edges with Cylinder/Box combo)
+                    const bodyGroup = new THREE.Group();
+                    const bodyGeo = new THREE.BoxGeometry(6, 6, 14);
+                    const body = new THREE.Mesh(bodyGeo, isHead ? redMat : primaryMat);
+                    body.castShadow = true;
+                    bodyGroup.add(body);
+                    bodyGroup.position.y = 4.5;
+
+                    // Little smooth dome on top
+                    const domeGeo = new THREE.CylinderGeometry(2.5, 2.5, 14, 12);
+                    domeGeo.rotateX(Math.PI / 2);
+                    const dome = new THREE.Mesh(domeGeo, isHead ? redMat : primaryMat);
+                    dome.position.y = 3;
+                    bodyGroup.add(dome);
+
+                    carriage.add(bodyGroup);
+
+                    // Wheels
+                    const wheelGeo = new THREE.CylinderGeometry(1.2, 1.2, 1, 16);
+                    wheelGeo.rotateZ(Math.PI / 2);
+                    for (let i = 0; i < 2; i++) {
+                        for (let j = 0; j < 2; j++) {
+                            const wheel = new THREE.Mesh(wheelGeo, wheelMat);
+                            wheel.position.set(j === 0 ? 3.5 : -3.5, 1.2, i === 0 ? 5 : -5);
+                            wheel.castShadow = true;
+                            carriage.add(wheel);
+                        }
+                    }
+
+                    // Store reference for suspension animation
+                    carriage.userData = { body: bodyGroup };
+
+                    return carriage;
+                }
+
+                const locomotive = createSmoothCarriage(true);
+                trainGroup.add(locomotive);
+                const w1 = createSmoothCarriage(false); w1.position.z = -18; trainGroup.add(w1);
+                const w2 = createSmoothCarriage(false); w2.position.z = -36; trainGroup.add(w2);
+
+                const carriages = [locomotive, w1, w2];
+                scene.add(trainGroup);
+
+                // Adjust Camera to View Path
+                const centerPoint = new THREE.Vector3();
+                curve.getPointAt(0.5, centerPoint);
+                camera.position.set(centerPoint.x, 150, centerPoint.z + 150);
+                controls.target.copy(centerPoint);
+
+                // Camera Modes
+                const VIEW_DRONE = 0;
+                const VIEW_COCKPIT = 1;
+                const VIEW_SATELLITE = 2;
+                let currentView = VIEW_DRONE;
+
+                const btnCamera = document.getElementById('btn-camera');
+                btnCamera.addEventListener('click', () => {
+                    currentView = (currentView + 1) % 3;
+                    switch (currentView) {
+                        case VIEW_DRONE: btnCamera.innerText = '🎥 View: Drone'; break;
+                        case VIEW_COCKPIT: btnCamera.innerText = '🎥 View: Cockpit'; break;
+                        case VIEW_SATELLITE: btnCamera.innerText = '🎥 View: Satellite'; break;
+                    }
+                });
+
+                // Animation Engine
+                let progress = 0;
+                const speed = 0.0004;
+                let time = 0;
+                let initialCameraSet = false;
+
+                function animate() {
+                    requestAnimationFrame(animate);
+                    time += 0.05;
+
+                    // Train Movement
+                    progress = (progress + speed) % 1;
+                    const pos = curve.getPointAt(progress);
+                    const tangent = curve.getTangentAt(progress).normalize();
+                    trainGroup.position.copy(pos);
+                    trainGroup.rotation.y = Math.atan2(tangent.x, tangent.z);
+
+                    // Train Suspension Physics (Bouncy)
+                    carriages.forEach((car, index) => {
+                        // Offset phase for each carriage so they bounce beautifully in sequence
+                        car.userData.body.position.y = 4.5 + Math.sin(time * 5 + index) * 0.4;
+                    });
+
+                    // Environment Animations
+                    animatedObjects.forEach(obj => {
+                        const data = obj.userData;
+                        if (data.type === 'tree') {
+                            // Gentle sway in the wind
+                            data.target.position.x = data.baseX + Math.sin(time * data.speed + data.offset) * 1.5;
+                            data.target.position.z = data.baseZ + Math.cos(time * data.speed * 0.8 + data.offset) * 1.5;
+                        } else if (data.type === 'cloud') {
+                            // Drift horizontally and float vertically
+                            obj.position.x -= data.speed;
+                            if (obj.position.x < -3000) obj.position.x = 3000; // Loop clouds horizontally
+                            obj.position.y = data.baseY + Math.sin(time * data.floatSpeed + data.offset) * 20;
+                        }
+                    });
+
+                    // Dynamic Camera positioning based on mode
+                    let targetCameraPos;
+                    if (currentView === VIEW_DRONE) {
+                        // Drone View (Following behind and above)
+                        const cameraOffset = new THREE.Vector3(-tangent.x * 60, 40, -tangent.z * 60);
+                        targetCameraPos = pos.clone().add(cameraOffset);
+                        const lookAheadPoint = curve.getPointAt((progress + 0.02) % 1);
+                        lookAheadPoint.y += Math.sin(time * 5) * 0.2; // Add slight camera bounce
+                        controls.target.lerp(lookAheadPoint, 0.1);
+                    } else if (currentView === VIEW_COCKPIT) {
+                        // First Person / Cockpit View
+                        // Attach camera to the bouncing locomotive head
+                        const cockpitYOffset = 8 + Math.sin(time * 5) * 0.4;
+                        const cameraOffset = new THREE.Vector3(tangent.x * 12, cockpitYOffset, tangent.z * 12);
+                        targetCameraPos = pos.clone().add(cameraOffset);
+                        const lookAheadPoint = curve.getPointAt((progress + 0.03) % 1);
+                        lookAheadPoint.y += 8; // Look straight ahead
+                        controls.target.copy(lookAheadPoint);
+                    } else {
+                        // Satellite / Top Down View
+                        targetCameraPos = pos.clone().add(new THREE.Vector3(0, 350, 0));
+                        controls.target.lerp(pos, 0.1);
+                    }
+
+                    if (!initialCameraSet) {
+                        camera.position.copy(targetCameraPos);
+                        initialCameraSet = true;
+                    } else {
+                        const lerpSpeed = currentView === VIEW_COCKPIT ? 0.3 : 0.08;
+                        camera.position.lerp(targetCameraPos, lerpSpeed);
+                    }
+
+                    controls.update();
+                    renderer.render(scene, camera);
+                }
+                animate();
+            }
+        });
+
+        // Handle Resize
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
+</body>
+
+</html>
